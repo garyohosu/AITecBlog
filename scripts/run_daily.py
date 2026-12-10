@@ -83,7 +83,7 @@ def step_draft(topic: str, draft_path: Path, config: dict, log: logging.Logger) 
 def step_finalize(topic: str, date_str: str, draft_path: Path,
                   final_path: Path, config: dict, log: logging.Logger) -> None:
     log.info("=" * 60)
-    log.info("STEP 3: Finalizing post (Codex CLI / OpenAI)")
+    log.info("STEP 3: Finalizing post (Codex CLI with ChatGPT login)")
     from final_codex import finalize
     draft_text = draft_path.read_text(encoding="utf-8")
     final_text = finalize(topic, date_str, draft_text, config)

@@ -1,9 +1,7 @@
 name: Daily Blog Post
 
 on:
-  schedule:
-    - cron: '0 0 * * *'  # 00:00 UTC = 09:00 JST
-  workflow_dispatch:      # 手動実行も可能
+  workflow_dispatch:      # ローカルCodex認証の確認案内のみ
 
 jobs:
   generate-post:
@@ -25,14 +23,6 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install --upgrade -r requirements.txt
 
-      - name: Configure git
+      - name: Explain local generation
         run: |
-          git config user.name "OpenClaw Bot"
-          git config user.email "bot@openclaw.example"
-          git remote set-url origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}
-
-      - name: Generate and publish daily post
-        env:
-          AITECBLOG_DISABLE_OLLAMA: "1"
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: python scripts/run_daily.py
+          echo "Article generation runs via the local OpenClaw schedule with ChatGPT-authenticated Codex CLI."

@@ -29,7 +29,7 @@ GitHub Pages        →  Jekyll でビルド・公開
 │   ├── run_daily.py     # メインオーケストレーター
 │   ├── topic.py         # トピック選択（Ollama + 重複防止）
 │   ├── draft_local_llm.py  # 下書き生成（Ollama）
-│   ├── final_codex.py   # 記事仕上げ（Codex CLI、必要ならOllamaフォールバック）
+│   ├── final_codex.py   # 記事仕上げ（ChatGPTログイン済みCodex CLIのみ）
 │   ├── validate_post.py # バリデーション
 │   ├── git_publish.py   # Git コミット・プッシュ
 │   └── slugify.py       # URL スラグ生成

@@ -39,7 +39,11 @@ Requirements:
    - tags: (YAML list of 3-5 relevant tags in lowercase English, e.g. [openclaw, cron, automation])
    - description: (1-2 sentence summary for SEO, matching the draft language)
 2. Keep the one-line conclusion near the top (just after any intro paragraph)
-3. Use H2 headings (##) consistently: Background, Step-by-step, Common pitfalls, Summary
+3. Use these exact H2 headings, in this order, even for Japanese articles:
+   ## Background
+   ## Step-by-step
+   ## Common pitfalls
+   ## Summary
 4. Make code examples correct and runnable; add comments where helpful
 5. Short paragraphs (2-3 sentences max)
 6. No tables — use lists or prose instead
@@ -203,6 +207,15 @@ def finalize_with_codex_cli(topic: str, date: str, draft: str, config: dict) -> 
     )
 
     log.info("Calling codex CLI (%s exec) ...", codex_cmd)
+    codex_env = os.environ.copy()
+    codex_env.pop("OPENAI_API_KEY", None)
+    codex_env.pop("CODEX_API_KEY", None)
+    login = subprocess.run(
+        [codex_executable, "login", "status"], capture_output=True, text=True,
+        timeout=30, env=codex_env,
+    )
+    if login.returncode != 0 or "logged in using chatgpt" not in (login.stdout + login.stderr).lower():
+        raise RuntimeError("Codex CLI must be logged in with ChatGPT before publishing")
     with tempfile.NamedTemporaryFile("w+", encoding="utf-8", suffix=".md", delete=False) as tmp_file:
         output_path = Path(tmp_file.name)
 
@@ -212,6 +225,7 @@ def finalize_with_codex_cli(topic: str, date: str, draft: str, config: dict) -> 
             capture_output=True,
             text=True,
             timeout=600,
+            env=codex_env,
         )
         if result.returncode != 0:
             raise RuntimeError(
@@ -243,60 +257,9 @@ def finalize_with_ollama_fallback(topic: str, date: str, draft: str, config: dic
     return _ensure_publishable_post(resp.json()["response"].strip(), "Ollama")
 
 
-def finalize_with_claude_api(topic: str, date: str, draft: str, config: dict) -> str:
-    """Fallback: use Claude API (Anthropic) for finalization."""
-    import os
-    import anthropic
-
-    api_key = os.environ.get("ANTHROPIC_API_KEY")
-    if not api_key:
-        raise RuntimeError("ANTHROPIC_API_KEY environment variable not set")
-
-    client = anthropic.Anthropic(api_key=api_key)
-    prompt = FINALIZE_TEMPLATE.format(topic=topic, date=date, draft=draft)
-
-    log.info("Calling Claude API for finalization ...")
-    message = client.messages.create(
-        model="claude-haiku-4-5-20251001",
-        max_tokens=4096,
-        system=SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": prompt}],
-    )
-    result = message.content[0].text.strip()
-    if not result:
-        raise RuntimeError("Claude API returned empty output")
-    return _ensure_publishable_post(result, "Claude API")
-
-
 def finalize(topic: str, date: str, draft: str, config: dict) -> str:
-    """Prefer Codex CLI; fallback to Claude API, then optionally Ollama."""
-    errors = []
-
-    # 1. Codex CLI (primary, flat-rate)
-    try:
-        return finalize_with_codex_cli(topic, date, draft, config)
-    except Exception as e:
-        log.warning("Codex CLI failed: %s", e)
-        errors.append(f"codex: {e}")
-
-    # 2. Claude API fallback (uses ANTHROPIC_API_KEY env var)
-    try:
-        return finalize_with_claude_api(topic, date, draft, config)
-    except Exception as e:
-        log.warning("Claude API failed: %s", e)
-        errors.append(f"claude: {e}")
-
-    # 3. Optional Ollama fallback
-    if config.get("codex", {}).get("use_ollama_fallback", False):
-        try:
-            return finalize_with_ollama_fallback(topic, date, draft, config)
-        except Exception as e:
-            errors.append(f"ollama: {e}")
-
-    log.warning("Using deterministic finalization fallback")
-    if errors:
-        log.warning("Finalization fallback reasons:\n%s", "\n".join(errors))
-    return build_deterministic_post(topic, date, draft)
+    """Publish only content finalized by a ChatGPT-authenticated Codex CLI."""
+    return finalize_with_codex_cli(topic, date, draft, config)
 
 
 def main() -> None:
